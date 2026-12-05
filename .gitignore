@@ -1,0 +1,31 @@
+# Virtual environment & Python caches
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Local SQLite database
+database/*.db
+database/*.sqlite*
+
+# Model weights (keep structure via .gitkeep; exclude large binary checkpoints)
+model/*.pth
+model/*.pt
+model/*.onnx
+
+# Runtime user uploads & generated Grad-CAM heatmaps / PDFs
+static/uploads/*
+!static/uploads/.gitkeep
+static/images/heatmaps/*
+!static/images/heatmaps/.gitkeep
+reports/*
+!reports/.gitkeep
+
+# Datasets & local environment files
+data/
+datasets/
+.env
+.DS_Store
+Thumbs.db

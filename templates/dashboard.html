@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — LungVision AI{% endblock %}
+
+{% block content %}
+<div class="grid-2">
+  <section class="card">
+    <h2>Upload Chest X-Ray</h2>
+    <p class="muted">Supported formats: <strong>JPG, JPEG, PNG</strong> (max 10 MB).</p>
+
+    {% if model_info %}
+      <p class="muted">
+        Active model: <span class="badge">{{ model_info.architecture }}</span><br>
+        Supported classes: <strong>{{ model_info.class_names | join(", ") }}</strong>
+      </p>
+    {% else %}
+      <div class="flash flash-warning">
+        No trained model checkpoint is currently loaded at <code>model/densenet_model.pth</code>.
+        Train or place a valid checkpoint before running predictions.
+      </div>
+    {% endif %}
+
+    <form action="{{ url_for('analyze') }}" method="post" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-group">
+        <label for="xray_image">Select Chest X-Ray Image</label>
+        <input id="xray_image" name="xray_image" class="form-control" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" required>
+      </div>
+
+      <div id="preview-box" class="preview-box hidden">
+        <p class="muted" id="preview-meta" style="margin-top:0;"></p>
+        <img id="preview-img" src="" alt="Chest X-ray preview">
+      </div>
+
+      <div style="margin-top:1rem;">
+        <button type="submit" class="btn btn-primary" {% if not model_info %}disabled{% endif %}>
+          Run AI Analysis &amp; Grad-CAM
+        </button>
+      </div>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Recent Analysis History</h2>
+    {% if history %}
+      <table>
+        <thead>
+          <tr>
+            <th>Date (UTC)</th>
+            <th>File</th>
+            <th>Prediction</th>
+            <th>Confidence</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in history %}
+            <tr>
+              <td>{{ item.created_at }}</td>
+              <td>{{ item.original_filename }}</td>
+              <td><span class="badge">{{ item.predicted_class }}</span></td>
+              <td>{{ "%.2f"|format(item.confidence_score) }}%</td>
+              <td>
+                <a href="{{ url_for('results', analysis_id=item.id) }}">View</a> |
+                <a href="{{ url_for('download_report', analysis_id=item.id) }}">PDF</a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="muted">No analyses saved yet. Upload a chest X-ray image to begin.</p>
+    {% endif %}
+  </section>
+</div>
+
+<script>
+  (function () {
+    const fileInput = document.getElementById("xray_image");
+    const previewBox = document.getElementById("preview-box");
+    const previewImg = document.getElementById("preview-img");
+    const previewMeta = document.getElementById("preview-meta");
+
+    fileInput.addEventListener("change", function () {
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) {
+        previewBox.classList.add("hidden");
+        previewImg.src = "";
+        return;
+      }
+      const sizeKb = (file.size / 1024).toFixed(1);
+      previewMeta.textContent = file.name + " (" + sizeKb + " KB)";
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        previewImg.src = e.target.result;
+        previewBox.classList.remove("hidden");
+      };
+      reader.readAsDataURL(file);
+    });
+  })();
+</script>
+{% endblock %}

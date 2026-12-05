@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Analysis Result #{{ analysis.id }} — LungVision AI{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.8rem;">
+    <div>
+      <h1 style="margin-bottom:0.2rem;">Preliminary Analysis Result #{{ analysis.id }}</h1>
+      <p class="muted" style="margin:0;">
+        File: <strong>{{ analysis.original_filename }}</strong> &middot;
+        Analyzed: {{ analysis.created_at }} &middot;
+        Model: <code>{{ analysis.model_architecture }}</code>
+      </p>
+    </div>
+    <div style="display:flex; gap:0.6rem;">
+      <a class="btn btn-secondary" href="{{ url_for('dashboard') }}">Back to Dashboard</a>
+      <a class="btn btn-primary" href="{{ url_for('download_report', analysis_id=analysis.id) }}">Download PDF Report</a>
+    </div>
+  </div>
+
+  <div class="metric-row">
+    <div class="metric-pill">
+      <small>Predicted Category</small>
+      <strong>{{ analysis.predicted_class }}</strong>
+    </div>
+    <div class="metric-pill">
+      <small>Model Confidence Score</small>
+      <strong>{{ "%.2f"|format(analysis.confidence_score) }}%</strong>
+    </div>
+  </div>
+
+  <h3>Supported Model Class Scores</h3>
+  <p class="muted" style="margin-top:-0.3rem;">
+    Softmax scores across the trained model's supported classes (not clinical disease probability).
+  </p>
+  {% for label, pct in analysis.class_probabilities.items() %}
+    <div class="prob-bar-wrap">
+      <div class="prob-label">
+        <span>{{ label }}</span>
+        <strong>{{ "%.2f"|format(pct) }}%</strong>
+      </div>
+      <div class="prob-track">
+        <div class="prob-fill" style="width: {{ pct }}%;"></div>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+
+<div class="grid-2">
+  <div class="card xray-frame">
+    <h3>Original Chest X-Ray</h3>
+    <img src="{{ url_for('static', filename=analysis.image_rel_path) }}" alt="Original uploaded chest X-ray">
+  </div>
+
+  <div class="card xray-frame">
+    <h3>Grad-CAM Visualization</h3>
+    {% if analysis.heatmap_rel_path %}
+      <img src="{{ url_for('static', filename=analysis.heatmap_rel_path) }}" alt="Grad-CAM heatmap overlay">
+      <p class="muted" style="margin-bottom:0;">
+        Highlighted regions indicate image areas that most influenced the model's score for
+        <strong>{{ analysis.predicted_class }}</strong>; this does not prove disease presence.
+      </p>
+    {% else %}
+      <p class="muted">Grad-CAM heatmap is unavailable for this analysis.</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <h3>Condition Information (Educational Summary)</h3>
+  <p style="font-weight:600; margin-bottom:0.35rem;">{{ condition_title }}</p>
+  <p style="margin-top:0;">{{ condition_description }}</p>
+</div>
+{% endblock %}

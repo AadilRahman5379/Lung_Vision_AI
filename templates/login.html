@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}{{ "Register" if mode == "register" else "Login" }} — LungVision AI{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+  <div class="card">
+    <div class="tabs">
+      <a class="tab-link {{ 'active' if mode != 'register' else '' }}" href="{{ url_for('login') }}">Login</a>
+      <a class="tab-link {{ 'active' if mode == 'register' else '' }}" href="{{ url_for('register') }}">Register</a>
+    </div>
+
+    {% if mode == "register" %}
+      <h2>Create Account</h2>
+      <p class="muted">Register to upload chest X-rays, view Grad-CAM heatmaps, and store reports.</p>
+      <form action="{{ url_for('register') }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-group">
+          <label for="full_name">Full Name</label>
+          <input id="full_name" name="full_name" class="form-control" type="text" required value="{{ full_name | default('') }}">
+        </div>
+        <div class="form-group">
+          <label for="username">Username</label>
+          <input id="username" name="username" class="form-control" type="text" required value="{{ username | default('') }}" placeholder="3-32 letters, numbers, ., _, -">
+        </div>
+        <div class="form-group">
+          <label for="email">Email</label>
+          <input id="email" name="email" class="form-control" type="email" required value="{{ email | default('') }}">
+        </div>
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input id="password" name="password" class="form-control" type="password" minlength="8" required>
+        </div>
+        <div class="form-group">
+          <label for="confirm_password">Confirm Password</label>
+          <input id="confirm_password" name="confirm_password" class="form-control" type="password" minlength="8" required>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;">Create Account</button>
+      </form>
+    {% else %}
+      <h2>Sign In</h2>
+      <p class="muted">Access your LungVision AI analysis dashboard and saved history.</p>
+      <form action="{{ url_for('login') }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-group">
+          <label for="identifier">Username or Email</label>
+          <input id="identifier" name="identifier" class="form-control" type="text" required value="{{ identifier | default('') }}">
+        </div>
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input id="password" name="password" class="form-control" type="password" required>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;">Login</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
