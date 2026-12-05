@@ -59,6 +59,8 @@ def preprocess_image(
         if isinstance(image, Image.Image)
         else load_rgb_image(image)
     )
+    if metadata and metadata.force_grayscale:
+        rgb_image = rgb_image.convert("L").convert("RGB")
 
     input_size = metadata.input_size if metadata else DEFAULT_INPUT_SIZE
     mean = metadata.mean if metadata else IMAGENET_MEAN

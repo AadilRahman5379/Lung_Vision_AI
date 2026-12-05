@@ -39,6 +39,7 @@ class ModelMetadata:
     mean: tuple[float, float, float] = IMAGENET_MEAN
     std: tuple[float, float, float] = IMAGENET_STD
     gradcam_target_layer: str = DEFAULT_GRADCAM_LAYER
+    force_grayscale: bool = False
     contract_version: int = CONTRACT_VERSION
     metrics: dict[str, Any] = field(default_factory=dict)
     trained_at_utc: str = field(
@@ -89,6 +90,7 @@ class ModelMetadata:
             mean=tuple(float(x) for x in mean),  # type: ignore[arg-type]
             std=tuple(float(x) for x in std),  # type: ignore[arg-type]
             gradcam_target_layer=str(raw.get("gradcam_target_layer", DEFAULT_GRADCAM_LAYER)),
+            force_grayscale=bool(raw.get("force_grayscale", False)),
             contract_version=int(raw.get("contract_version", CONTRACT_VERSION)),
             metrics=dict(raw.get("metrics") or {}),
             trained_at_utc=str(

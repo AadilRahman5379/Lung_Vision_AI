@@ -110,3 +110,17 @@ def test_training_pipeline_smoke_on_synthetic_dataset(tmp_path: Path) -> None:
     loaded_model, loaded_meta = load_checkpoint_for_inference(output_ckpt)
     assert loaded_meta.class_names == ("Normal", "Pneumonia")
     assert not loaded_model.training
+
+
+def test_force_grayscale_preprocessing_preserves_equal_channels(tmp_path: Path) -> None:
+    img_path = tmp_path / "tinted.png"
+    Image.new("RGB", (64, 64), color=(200, 50, 25)).save(img_path, format="PNG")
+    meta = ModelMetadata(
+        class_names=("Normal", "Pneumonia"),
+        input_size=256,
+        force_grayscale=True,
+    )
+    tensor, rgb = preprocess_image(img_path, metadata=meta)
+    assert tensor.shape == (1, 3, 256, 256)
+    r, g, b = rgb.getpixel((0, 0))
+    assert r == g == b
