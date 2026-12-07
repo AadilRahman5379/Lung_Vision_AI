@@ -327,3 +327,11 @@ th {
 .hidden {
   display: none;
 }
+
+.grid > * {
+  min-width: 0;
+}
+
+.table-wrap table {
+  min-width: 0;
+}
