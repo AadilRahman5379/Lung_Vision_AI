@@ -1,74 +1,113 @@
 {% extends "base.html" %}
-{% block title %}Analysis Result #{{ analysis.id }} — LungVision AI{% endblock %}
+{% block title %}Analysis #{{ analysis.id }} — LungVision AI{% endblock %}
+
+{% macro condition_badge(label) -%}
+  {%- set norm = (label or '')|lower|replace(' ', '-')|replace('_', '-') -%}
+  {%- if 'normal' in norm -%}
+    <span class="badge badge-normal">{{ label }}</span>
+  {%- elif 'pneumonia' in norm -%}
+    <span class="badge badge-pneumonia">{{ label }}</span>
+  {%- elif 'tuberculosis' in norm or norm == 'tb' -%}
+    <span class="badge badge-tuberculosis">{{ label }}</span>
+  {%- elif 'covid' in norm -%}
+    <span class="badge badge-covid-19">{{ label }}</span>
+  {%- elif 'opacity' in norm -%}
+    <span class="badge badge-lung-opacity">{{ label }}</span>
+  {%- else -%}
+    <span class="badge badge-default">{{ label }}</span>
+  {%- endif -%}
+{%- endmacro %}
 
 {% block content %}
-<div class="card">
-  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.8rem;">
-    <div>
-      <h1 style="margin-bottom:0.2rem;">Preliminary Analysis Result #{{ analysis.id }}</h1>
-      <p class="muted" style="margin:0;">
-        File: <strong>{{ analysis.original_filename }}</strong> &middot;
-        Analyzed: {{ analysis.created_at }} &middot;
-        Model: <code>{{ analysis.model_architecture }}</code>
-      </p>
-    </div>
-    <div style="display:flex; gap:0.6rem;">
-      <a class="btn btn-secondary" href="{{ url_for('dashboard') }}">Back to Dashboard</a>
-      <a class="btn btn-primary" href="{{ url_for('download_report', analysis_id=analysis.id) }}">Download PDF Report</a>
-    </div>
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Analysis #{{ analysis.id }}</h1>
+    <p class="page-subtitle">{{ analysis.original_filename }}{% if analysis.created_at %} &middot; {{ analysis.created_at }}{% endif %}</p>
   </div>
-
-  <div class="metric-row">
-    <div class="metric-pill">
-      <small>Predicted Category</small>
-      <strong>{{ analysis.predicted_class }}</strong>
-    </div>
-    <div class="metric-pill">
-      <small>Model Confidence Score</small>
-      <strong>{{ "%.2f"|format(analysis.confidence_score) }}%</strong>
-    </div>
+  <div class="acts">
+    <a class="btn btn-sm" href="{{ url_for('dashboard') }}">Back to Dashboard</a>
+    <a class="btn btn-sm btn-primary" href="{{ url_for('download_report', analysis_id=analysis.id) }}">Download PDF</a>
   </div>
-
-  <h3>Supported Model Class Scores</h3>
-  <p class="muted" style="margin-top:-0.3rem;">
-    Softmax scores across the trained model's supported classes (not clinical disease probability).
-  </p>
-  {% for label, pct in analysis.class_probabilities.items() %}
-    <div class="prob-bar-wrap">
-      <div class="prob-label">
-        <span>{{ label }}</span>
-        <strong>{{ "%.2f"|format(pct) }}%</strong>
-      </div>
-      <div class="prob-track">
-        <div class="prob-fill" style="width: {{ pct }}%;"></div>
-      </div>
-    </div>
-  {% endfor %}
 </div>
+
+<section class="card card-spaced">
+  {% set conf_pct = (analysis.confidence_score if analysis.confidence_score is not none else 0) | float %}
+  <div class="result-summary">
+    <div>
+      <span class="card-meta block-label">Predicted Category</span>
+      {{ condition_badge(analysis.predicted_class) }}
+    </div>
+    <div>
+      <span class="card-meta block-label">Model Confidence</span>
+      <span class="result-score">{{ '%.1f'|format(conf_pct) }}%</span>
+    </div>
+  </div>
+
+  {% if condition_title or condition_description %}
+    <p class="condition-copy">
+      {% if condition_title %}<strong>{{ condition_title }}:</strong> {% endif %}
+      {{ condition_description }}
+    </p>
+  {% endif %}
+
+  {% if analysis.class_probabilities %}
+    <div class="prob-list">
+      {% for cls_name, prob in analysis.class_probabilities.items() %}
+        {% set p_pct = (prob if prob is not none else 0) | float %}
+        {% set p_bar = (p_pct if p_pct <= 100 else 100) %}
+        <div class="prob-row">
+          <span>{{ condition_badge(cls_name) }}</span>
+          <div class="prob-track">
+            <div class="prob-fill fill-bar" data-pct="{{ '%.1f'|format(p_bar) }}"></div>
+          </div>
+          <span class="prob-value">{{ '%.1f'|format(p_pct) }}%</span>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <div class="disclaimer">
+    <strong>Educational Prototype Notice:</strong> {{ disclaimer_text }}
+  </div>
+</section>
 
 <div class="grid-2">
-  <div class="card xray-frame">
-    <h3>Original Chest X-Ray</h3>
-    <img src="{{ url_for('static', filename=analysis.image_rel_path) }}" alt="Original uploaded chest X-ray">
-  </div>
+  <section class="card">
+    <div class="card-header">
+      <h2 class="card-title">Original Chest X-Ray</h2>
+      <span class="card-meta">Uploaded Scan</span>
+    </div>
+    <div class="scan-frame">
+      {% if analysis.image_rel_path %}
+        <img src="{{ url_for('static', filename=analysis.image_rel_path) }}" alt="Original chest X-ray image">
+      {% endif %}
+      <p class="scan-caption">{{ analysis.original_filename }}</p>
+    </div>
+  </section>
 
-  <div class="card xray-frame">
-    <h3>Grad-CAM Visualization</h3>
-    {% if analysis.heatmap_rel_path %}
-      <img src="{{ url_for('static', filename=analysis.heatmap_rel_path) }}" alt="Grad-CAM heatmap overlay">
-      <p class="muted" style="margin-bottom:0;">
-        Highlighted regions indicate image areas that most influenced the model's score for
-        <strong>{{ analysis.predicted_class }}</strong>; this does not prove disease presence.
-      </p>
-    {% else %}
-      <p class="muted">Grad-CAM heatmap is unavailable for this analysis.</p>
-    {% endif %}
-  </div>
+  <section class="card">
+    <div class="card-header">
+      <h2 class="card-title">Grad-CAM Visualization</h2>
+      <span class="card-meta">Model Attribution</span>
+    </div>
+    <div class="scan-frame">
+      {% if analysis.heatmap_rel_path %}
+        <img src="{{ url_for('static', filename=analysis.heatmap_rel_path) }}" alt="Grad-CAM heatmap overlay">
+        <p class="scan-caption">Highlighted regions indicate features that influenced the model's prediction; they do not prove disease presence.</p>
+      {% else %}
+        <p class="scan-caption">Grad-CAM heatmap is not available for this record.</p>
+      {% endif %}
+    </div>
+  </section>
 </div>
 
-<div class="card">
-  <h3>Condition Information (Educational Summary)</h3>
-  <p style="font-weight:600; margin-bottom:0.35rem;">{{ condition_title }}</p>
-  <p style="margin-top:0;">{{ condition_description }}</p>
-</div>
+<script>
+(function () {
+  document.querySelectorAll(".fill-bar[data-pct]").forEach((el) => {
+    const raw = parseFloat(el.getAttribute("data-pct"));
+    const clamped = Number.isFinite(raw) ? Math.max(0, Math.min(100, raw)) : 0;
+    el.style.width = clamped + "%";
+  });
+})();
+</script>
 {% endblock %}

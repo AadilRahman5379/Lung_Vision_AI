@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
+import re
 from io import BytesIO
 from pathlib import Path
-import re
 
-from PIL import Image
 import pytest
+from PIL import Image
 
 from app import create_app
 from modules.database import create_analysis, get_user_analysis

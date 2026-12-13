@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from functools import wraps
-from pathlib import Path
 import re
 import secrets
 import sqlite3
-from typing import Any, Callable
+from collections.abc import Callable
+from functools import wraps
+from pathlib import Path
+from typing import Any
 
 from flask import current_app, flash, g, redirect, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
