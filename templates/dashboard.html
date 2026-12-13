@@ -1,101 +1,218 @@
 {% extends "base.html" %}
 {% block title %}Dashboard — LungVision AI{% endblock %}
 
+{% macro condition_badge(label) -%}
+  {%- set norm = (label or '')|lower|replace(' ', '-')|replace('_', '-') -%}
+  {%- if 'normal' in norm -%}
+    <span class="badge badge-normal">{{ label }}</span>
+  {%- elif 'pneumonia' in norm -%}
+    <span class="badge badge-pneumonia">{{ label }}</span>
+  {%- elif 'tuberculosis' in norm or norm == 'tb' -%}
+    <span class="badge badge-tuberculosis">{{ label }}</span>
+  {%- elif 'covid' in norm -%}
+    <span class="badge badge-covid-19">{{ label }}</span>
+  {%- elif 'opacity' in norm -%}
+    <span class="badge badge-lung-opacity">{{ label }}</span>
+  {%- else -%}
+    <span class="badge badge-default">{{ label }}</span>
+  {%- endif -%}
+{%- endmacro %}
+
 {% block content %}
-<div class="grid-2">
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Chest X-Ray Analysis Workspace</h1>
+    <p class="page-subtitle">Upload a chest X-ray for DenseNet classification, Grad-CAM visualization, and PDF report export.</p>
+  </div>
+  {% if model_info %}
+    <span class="badge badge-default">{{ model_info.architecture }} &middot; {{ model_info.class_names|join(', ') }}</span>
+  {% else %}
+    <span class="badge badge-default">No trained model checkpoint</span>
+  {% endif %}
+</div>
+
+<div class="grid">
   <section class="card">
-    <h2>Upload Chest X-Ray</h2>
-    <p class="muted">Supported formats: <strong>JPG, JPEG, PNG</strong> (max 10 MB).</p>
+    <div class="card-header">
+      <h2 class="card-title">Upload Chest X-Ray</h2>
+      <span class="card-meta">JPG, JPEG, PNG &middot; Max 10 MB</span>
+    </div>
 
-    {% if model_info %}
-      <p class="muted">
-        Active model: <span class="badge">{{ model_info.architecture }}</span><br>
-        Supported classes: <strong>{{ model_info.class_names | join(", ") }}</strong>
-      </p>
-    {% else %}
-      <div class="flash flash-warning">
-        No trained model checkpoint is currently loaded at <code>model/densenet_model.pth</code>.
-        Train or place a valid checkpoint before running predictions.
-      </div>
-    {% endif %}
-
-    <form action="{{ url_for('analyze') }}" method="post" enctype="multipart/form-data">
+    <form id="analyze-form" method="post" action="{{ url_for('analyze') }}" enctype="multipart/form-data">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <div class="form-group">
-        <label for="xray_image">Select Chest X-Ray Image</label>
-        <input id="xray_image" name="xray_image" class="form-control" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" required>
+
+      <div class="dropzone" id="dropzone">
+        <input class="dropzone-input" id="xray_image" name="xray_image" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" required>
+        <p class="dropzone-title">Drop a chest X-ray here or click to browse</p>
+        <p class="dropzone-hint">Supports JPG, JPEG, and PNG images up to 10 MB</p>
       </div>
 
-      <div id="preview-box" class="preview-box hidden">
-        <p class="muted" id="preview-meta" style="margin-top:0;"></p>
-        <img id="preview-img" src="" alt="Chest X-ray preview">
+      <div class="file-selection-bar" id="file-selection-bar" hidden>
+        <span class="file-selection-name" id="selected-file-name">No file selected</span>
+        <button type="button" class="btn btn-sm" id="clear-file-btn">Clear</button>
       </div>
 
-      <div style="margin-top:1rem;">
-        <button type="submit" class="btn btn-primary" {% if not model_info %}disabled{% endif %}>
-          Run AI Analysis &amp; Grad-CAM
-        </button>
+      <div class="preview-box" id="preview-box" hidden>
+        <img id="preview-img" alt="Selected chest X-ray preview">
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" id="analyze-btn" class="btn btn-primary run" disabled>Run Analysis</button>
       </div>
     </form>
+
+    <div class="disclaimer">
+      <strong>Educational Prototype Notice:</strong> {{ disclaimer_text }}
+    </div>
   </section>
 
   <section class="card">
-    <h2>Recent Analysis History</h2>
+    <div class="card-header">
+      <h2 class="card-title">Recent Analyses</h2>
+    </div>
+
     {% if history %}
-      <table>
-        <thead>
-          <tr>
-            <th>Date (UTC)</th>
-            <th>File</th>
-            <th>Prediction</th>
-            <th>Confidence</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for item in history %}
+      <div class="filter-bar" id="history-filters" role="group" aria-label="Filter recent analyses by condition">
+        <button type="button" class="filter-pill is-active" data-filter="all">All</button>
+        {% set seen_labels = [] %}
+        {% for item in history %}
+          {% set lbl = item.predicted_class %}
+          {% if lbl not in seen_labels %}
+            {% set _ = seen_labels.append(lbl) %}
+            <button type="button" class="filter-pill" data-filter="{{ lbl|lower }}">{{ lbl }}</button>
+          {% endif %}
+        {% endfor %}
+      </div>
+
+      <div class="table-wrap">
+        <table id="history-table">
+          <thead>
             <tr>
-              <td>{{ item.created_at }}</td>
-              <td>{{ item.original_filename }}</td>
-              <td><span class="badge">{{ item.predicted_class }}</span></td>
-              <td>{{ "%.2f"|format(item.confidence_score) }}%</td>
-              <td>
-                <a href="{{ url_for('results', analysis_id=item.id) }}">View</a> |
-                <a href="{{ url_for('download_report', analysis_id=item.id) }}">PDF</a>
-              </td>
+              <th>ID</th>
+              <th>File</th>
+              <th>Predicted Class</th>
+              <th>Confidence</th>
+              <th>Actions</th>
             </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {% for r in history %}
+              {% set conf_pct = (r.confidence_score if r.confidence_score is not none else 0) | float %}
+              {% set bar_pct = (conf_pct if conf_pct <= 100 else 100) %}
+              <tr data-condition="{{ (r.predicted_class or '')|lower }}">
+                <td>#{{ r.id }}</td>
+                <td class="file" title="{{ r.original_filename }}">{{ r.original_filename }}</td>
+                <td>{{ condition_badge(r.predicted_class) }}</td>
+                <td>
+                  <div class="conf">
+                    <div class="conf-bar"><span class="fill-bar" data-pct="{{ '%.1f'|format(bar_pct) }}"></span></div>
+                    <span>{{ '%.1f'|format(conf_pct) }}%</span>
+                  </div>
+                </td>
+                <td>
+                  <div class="acts">
+                    <a class="btn btn-sm btn-view" href="{{ url_for('results', analysis_id=r.id) }}">View</a>
+                    <a class="btn btn-sm btn-pdf" href="{{ url_for('download_report', analysis_id=r.id) }}">PDF</a>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
     {% else %}
-      <p class="muted">No analyses saved yet. Upload a chest X-ray image to begin.</p>
+      <div class="alert">No analysis records yet. Upload a chest X-ray to start.</div>
     {% endif %}
   </section>
 </div>
 
 <script>
-  (function () {
-    const fileInput = document.getElementById("xray_image");
-    const previewBox = document.getElementById("preview-box");
-    const previewImg = document.getElementById("preview-img");
-    const previewMeta = document.getElementById("preview-meta");
+(function () {
+  document.querySelectorAll(".fill-bar[data-pct]").forEach((el) => {
+    const raw = parseFloat(el.getAttribute("data-pct"));
+    const clamped = Number.isFinite(raw) ? Math.max(0, Math.min(100, raw)) : 0;
+    el.style.width = clamped + "%";
+  });
 
-    fileInput.addEventListener("change", function () {
-      const file = fileInput.files && fileInput.files[0];
-      if (!file) {
-        previewBox.classList.add("hidden");
-        previewImg.src = "";
-        return;
+  const input = document.getElementById("xray_image");
+  const dropzone = document.getElementById("dropzone");
+  const bar = document.getElementById("file-selection-bar");
+  const fileNameEl = document.getElementById("selected-file-name");
+  const clearBtn = document.getElementById("clear-file-btn");
+  const previewBox = document.getElementById("preview-box");
+  const previewImg = document.getElementById("preview-img");
+  const submitBtn = document.getElementById("analyze-btn");
+
+  function syncFileState() {
+    const file = input && input.files && input.files[0];
+    if (!file) {
+      if (bar) bar.hidden = true;
+      if (previewBox) previewBox.hidden = true;
+      if (previewImg) previewImg.removeAttribute("src");
+      if (submitBtn) submitBtn.disabled = true;
+      return;
+    }
+    if (fileNameEl) fileNameEl.textContent = file.name;
+    if (bar) bar.hidden = false;
+    if (submitBtn) submitBtn.disabled = false;
+
+    const reader = new FileReader();
+    reader.onload = function (evt) {
+      if (previewImg && evt.target && evt.target.result) {
+        previewImg.src = evt.target.result;
+        if (previewBox) previewBox.hidden = false;
       }
-      const sizeKb = (file.size / 1024).toFixed(1);
-      previewMeta.textContent = file.name + " (" + sizeKb + " KB)";
-      const reader = new FileReader();
-      reader.onload = function (e) {
-        previewImg.src = e.target.result;
-        previewBox.classList.remove("hidden");
-      };
-      reader.readAsDataURL(file);
+    };
+    reader.readAsDataURL(file);
+  }
+
+  if (input) {
+    input.addEventListener("change", syncFileState);
+  }
+
+  if (clearBtn && input) {
+    clearBtn.addEventListener("click", function () {
+      input.value = "";
+      syncFileState();
     });
-  })();
+  }
+
+  if (dropzone && input) {
+    ["dragenter", "dragover"].forEach((evName) => {
+      dropzone.addEventListener(evName, (e) => {
+        e.preventDefault();
+        dropzone.classList.add("is-dragover");
+      });
+    });
+    ["dragleave", "drop"].forEach((evName) => {
+      dropzone.addEventListener(evName, (e) => {
+        e.preventDefault();
+        dropzone.classList.remove("is-dragover");
+      });
+    });
+    dropzone.addEventListener("drop", (e) => {
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        input.files = e.dataTransfer.files;
+        syncFileState();
+      }
+    });
+  }
+
+  const filterBar = document.getElementById("history-filters");
+  const tableRows = document.querySelectorAll("#history-table tbody tr");
+  if (filterBar && tableRows.length) {
+    filterBar.addEventListener("click", function (e) {
+      const btn = e.target.closest(".filter-pill");
+      if (!btn) return;
+      const target = btn.getAttribute("data-filter");
+      filterBar.querySelectorAll(".filter-pill").forEach((p) => p.classList.remove("is-active"));
+      btn.classList.add("is-active");
+      tableRows.forEach((row) => {
+        const cond = row.getAttribute("data-condition") || "";
+        row.hidden = target !== "all" && cond !== target;
+      });
+    });
+  }
+})();
 </script>
 {% endblock %}

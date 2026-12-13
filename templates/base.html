@@ -1,39 +1,48 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}LungVision AI{% endblock %}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<<<<<<< HEAD
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='3') }}">
+=======
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='4') }}">
+>>>>>>> 3d1c4d6 (Checkpoint: UI polish, condition badges, auth/register, and converted DenseNet model)
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="{{ url_for('index') }}">LungVision <span>AI</span></a>
-    <nav class="topbar-nav">
-      {% if current_user %}
-        <span>Signed in as <strong>{{ current_user.username }}</strong></span>
-        <a href="{{ url_for('dashboard') }}">Dashboard</a>
-        <form action="{{ url_for('logout') }}" method="post" style="margin:0;">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button type="submit" class="btn btn-link-light">Logout</button>
-        </form>
-      {% else %}
-        <a href="{{ url_for('login') }}">Login</a>
-        <a href="{{ url_for('register') }}">Register</a>
-      {% endif %}
-    </nav>
+    <div class="topbar-inner">
+      <a class="brand" href="{{ url_for('dashboard') if current_user else url_for('login') }}">
+        <span class="brand-mark">LV</span>
+        <span>LungVision AI</span>
+      </a>
+      <nav class="nav-actions">
+        {% if current_user %}
+          <span class="nav-user">{{ current_user.username }}</span>
+          <a class="btn btn-ghost-nav" href="{{ url_for('dashboard') }}">Dashboard</a>
+          <form method="post" action="{{ url_for('logout') }}" class="inline-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-ghost-nav">Logout</button>
+          </form>
+        {% else %}
+          <a class="btn btn-ghost-nav" href="{{ url_for('login') }}">Sign In</a>
+        {% endif %}
+      </nav>
+    </div>
   </header>
 
   <main class="container">
-    <div class="disclaimer-banner">
-      <strong>Academic &amp; Medical Notice:</strong> {{ disclaimer_text }}
-    </div>
-
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}
-        {% for category, message in messages %}
-          <div class="flash flash-{{ category }}">{{ message }}</div>
-        {% endfor %}
+        <div class="flash-list">
+          {% for category, message in messages %}
+            <div class="alert alert-{{ category if category else 'info' }}">{{ message }}</div>
+          {% endfor %}
+        </div>
       {% endif %}
     {% endwith %}
 

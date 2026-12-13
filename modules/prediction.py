@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass
 from pathlib import Path
-import threading
 from typing import Any
 
-from PIL import Image
 import torch
+from PIL import Image
 
 from modules.model_contract import ModelMetadata, load_checkpoint_for_inference
 from modules.preprocessing import preprocess_image
